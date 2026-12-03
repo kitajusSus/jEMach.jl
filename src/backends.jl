@@ -140,6 +140,10 @@ function _open_tui_pane(; backend::Symbol = detect_backend(), width::Int = 65)
         return nothing
     end
 
+    # A launcher can outlive its window (or exit before it connects). Once a
+    # TUI has connected, its socket is a more reliable indication of its state.
+    _tui_connected_ref[] = false
+
     if haskey(ENV, "JEMACH_SPLIT_CMD") && !isempty(strip(ENV["JEMACH_SPLIT_CMD"]))
         cmd_str = _expand_split_template(ENV["JEMACH_SPLIT_CMD"], width, proj_dir, sock, st_file, tui_script)
         _tui_proc_ref[] = _spawn_detached(Cmd(`sh -c $cmd_str`; dir = proj_dir))
@@ -355,6 +359,9 @@ function backend(b::Symbol = :auto; split::Bool = true, width::Int = 65)
 end
 
 function _is_tui_open()::Bool
+    # Let the socket reader observe a window that was just closed before
+    # interpreting a REPL command as a request to close an existing TUI.
+    sleep(0.01)
     for c in _socket_clients
         isopen(c) && return true
     end
@@ -365,7 +372,7 @@ function _is_tui_open()::Bool
         catch
         end
     end
-    !isnothing(_tui_proc_ref[]) && process_running(_tui_proc_ref[]) && return true
+    !_tui_connected_ref[] && !isnothing(_tui_proc_ref[]) && process_running(_tui_proc_ref[]) && return true
     return false
 end
 

@@ -103,6 +103,7 @@ function _start_socket_server()
                                 if line == "SUB"
                                     had_clients = _has_active_tui_clients()
                                     push!(_socket_clients, client)
+                                    _tui_connected_ref[] = true
                                     if isempty(_last_serialized_json[])
                                         Base.invokelatest(publish_state)
                                     else

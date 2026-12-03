@@ -6,6 +6,31 @@ using jEMach
 
 const Sockets = jEMach.Sockets
 
+@testset "TUI can reopen after its window disconnects" begin
+    jEMach.start(split = false, quiet = true)
+    launcher = run(pipeline(`sleep 30`, stdout = devnull, stderr = devnull); wait = false)
+    client = nothing
+    try
+        jEMach._tui_proc_ref[] = launcher
+        jEMach._tui_backend_ref[] = :ghostty
+        jEMach._tui_connected_ref[] = false
+        @test jEMach._is_tui_open() # launcher is still starting
+        client = Sockets.connect(jEMach.SOCKET_PATH[])
+        write(client, "SUB\n")
+        flush(client)
+        @test timedwait(() -> jEMach._has_active_tui_clients(), 2.0) == :ok
+        @test jEMach._is_tui_open()
+        close(client)
+        @test timedwait(() -> !jEMach._has_active_tui_clients(), 2.0) == :ok
+        @test process_running(launcher)
+        @test !jEMach._is_tui_open()
+    finally
+        !isnothing(client) && isopen(client) && close(client)
+        jEMach.stop(quiet = true)
+    end
+    jEMach.start(split = false, quiet = true)
+end
+
 @testset "jEMach World-Age & Workspace Visibility" begin
     tmp_pkg_dir = mktempdir()
     orig_load_path = copy(LOAD_PATH)
