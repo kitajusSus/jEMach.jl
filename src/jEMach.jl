@@ -22,6 +22,7 @@ Julia Workspace Assistant & REPL Monitor with multi-terminal TUI
 """
 module jEMach
 
+import InteractiveUtils
 import Dates
 import REPL
 import REPL.LineEdit

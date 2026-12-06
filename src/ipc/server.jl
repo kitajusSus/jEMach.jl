@@ -118,7 +118,7 @@ function _start_socket_server()
                                     end
                                     while _running[] && isopen(client) && !eof(client)
                                         cmd_line = readline(client)
-                                        !isempty(strip(cmd_line)) && _handle_socket_message(cmd_line)
+                                        !isempty(strip(cmd_line)) && _handle_socket_message(cmd_line, client)
                                     end
                                 elseif !isempty(strip(line))
                                     _handle_socket_message(line)

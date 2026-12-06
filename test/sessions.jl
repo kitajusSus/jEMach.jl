@@ -34,13 +34,15 @@ end
         ready_paths = [joinpath(dir, "ready-$i") for i in 1:2]
         stop_paths = [joinpath(dir, "stop-$i") for i in 1:2]
         project = dirname(Base.active_project())
+        method_file = joinpath(dir, "smoke_method.jl")
+        write(method_file, "tui_smoke_proc(x::Int) = x + 123\ntui_smoke_proc(x::String) = uppercase(x)\n")
         try
             for i in 1:2
                 code = """
                 using jEMach
                 tui_smoke_value = 123
-                tui_smoke_proc(x) = x + 123
-                jEMach._capture_repl_definitions!("tui_smoke_proc(x) = x + 123")
+                include($(repr(method_file)))
+                jEMach._ensure_live_proc_for_symbol(:tui_smoke_proc)
                 write($(repr(ready_paths[i])), jEMach.SOCKET_PATH[])
                 while !isfile($(repr(stop_paths[i])))
                     sleep(0.02)

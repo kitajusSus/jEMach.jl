@@ -207,7 +207,9 @@ local function build_item_preview_lines(dr, max_w, compact, state)
 		end
 	end
 
-	if dr.kind == "procedure" then
+	if dr.kind == "inspection" then
+		add_wrapped_lines(dr.text, FG_WHITE, "", false)
+	elseif dr.kind == "procedure" then
 		if compact then
 			if dr.code and dr.code ~= "" then
 				add_code_block(dr.code, dr.last_error_line)

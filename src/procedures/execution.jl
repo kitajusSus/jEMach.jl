@@ -127,7 +127,7 @@ function _format_raw_args_str(args, kwargs; max_len::Int = 200)::String
         pos = [Base.invokelatest(repr, a) for a in args]
         kw = ["$(k) = $(Base.invokelatest(repr, v))" for (k, v) in kwargs]
         joined = isempty(kw) ? join(pos, ", ") :
-            isempty(pos) ? join(kw, "; ") :
+            isempty(pos) ? "; " * join(kw, ", ") :
             join(pos, ", ") * "; " * join(kw, ", ")
         length(joined) <= max_len ? joined : ""
     catch
@@ -471,12 +471,24 @@ function benchmark_procedure(
 end
 
 """
-    generate_procedure_test(name; file = "") -> Union{String, Nothing}
+    generate_procedure_test(name; file = "", check = nothing, args = nothing) -> Union{String, Nothing}
 
 Generate a reproducible `@testset` file for procedure `name` under `test/procedures/`
-using its latest arguments and literal return value (if available).
+using its latest arguments and literal return value (if available). Pass a Julia
+predicate as `check` (for example `"size(res) == (3, 3)"`) to check the result,
+or `check = ""` to check only that the call completes without an exception.
+Pass `args` as Julia source (for example `"3, 4"`) to supply test inputs.
 """
-function generate_procedure_test(name::Union{Symbol, AbstractString}; file::AbstractString = "")
+function generate_procedure_test(
+        name::Union{Symbol, AbstractString}; file::AbstractString = "",
+        check::Union{Nothing, AbstractString} = nothing, args::Union{Nothing, AbstractString} = nothing,
+    )
+    predicate = isnothing(check) ? "" : strip(check)
+    if !isempty(predicate)
+        expr = Meta.parse(predicate)
+        (isnothing(expr) || Meta.isexpr(expr, :incomplete)) && throw(ArgumentError("Incomplete test condition"))
+        predicate = sprint(Base.show_unquoted, expr)
+    end
     sym = Symbol(strip(string(name)))
     _load_procedures!()
     p = get(_procedures, sym, nothing)
@@ -487,6 +499,11 @@ function generate_procedure_test(name::Union{Symbol, AbstractString}; file::Abst
         println("\e[31m✗ Procedure ':$sym' not found.\e[0m")
         return nothing
     end
+
+    arguments = strip(isnothing(args) ? p.last_args_str : args)
+    call_expr = "$(sym)($(arguments))"
+    call = Meta.parse(call_expr)
+    Meta.isexpr(call, :call) && first(call.args) == sym || throw(ArgumentError("Invalid procedure arguments"))
 
     proj_dir = _get_project_dir()
     if isempty(p.file)
@@ -502,11 +519,12 @@ function generate_procedure_test(name::Union{Symbol, AbstractString}; file::Abst
     mkpath(dirname(target_path))
 
     rel_proc_from_test = relpath(joinpath(proj_dir, p.file), dirname(target_path))
-    call_expr = isempty(strip(p.last_args_str)) ? "$(sym)()" : "$(sym)($(p.last_args_str))"
-    assertion_line = if !isempty(p.last_result_repr)
+    assertion_line = if !isempty(predicate)
+        "    res = $(call_expr)\n    @test ($(predicate))"
+    elseif isnothing(check) && isnothing(args) && p.last_run_status == :ok && !isempty(p.last_result_repr)
         "    @test $(call_expr) == $(p.last_result_repr)"
     else
-        "    res = $(call_expr)\n    @test res !== nothing || res === nothing"
+        "    # Smoke test: an exception here fails the testset.\n    $(call_expr)"
     end
 
     ts = Dates.format(Dates.now(), "yyyy-mm-dd HH:MM:SS")

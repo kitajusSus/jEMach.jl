@@ -50,6 +50,7 @@ Messages are UTF-8, one JSON object per line, terminated with a newline.
 | `clear` | — | Clear and redraw the REPL |
 | `set_expanded` | `paths` (newline-separated) | Enable lazy workspace child collection for expanded nodes only |
 | `inspect_slice` | `mod`, `expr`, `row`, `col`, `max_rows`, `max_cols` | Populate `state.inspector` with a 2D/1D/struct slice |
+| `inspect_procedure` | `id`, `name`, `args`, `mode` | Reply on the requesting subscription with a `procedure_inspection` event carrying the same ID and either the method location or the type report |
 | `clear_inspector` | — | Clear `state.inspector` when the detail viewer closes |
 
 During interactive evaluation, Julia also emits `{"event":"busy","busy":true|false,...}` frames so connected TUIs display live elapsed runtime without polling.

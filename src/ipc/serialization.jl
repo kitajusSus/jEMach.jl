@@ -89,6 +89,7 @@ function _serialize_dod_body(t::WorkspaceTable, packages_data::Vector)::String
             print(buf, p.last_run_alloc_bytes)
             write(buf, ",\"status\":")
             _write_json_str(buf, string(p.last_run_status), dst_buf)
+            write(buf, ",\"has_test_result\":", p.last_run_status == :ok && !isempty(p.last_result_repr) ? "true" : "false")
             write(buf, ",\"last_run\":")
             _write_json_str(buf, p.last_run_at, dst_buf)
             write(buf, ",\"last_run_cmd\":")

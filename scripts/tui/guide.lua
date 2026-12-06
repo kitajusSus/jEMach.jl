@@ -79,6 +79,7 @@ local GUIDE_SECTIONS = {
 				key = "[3] Procedures (● ⚡ ◆)",
 				desc = "● Disk  ⚡ Modified in memory  ◆ Live REPL fn  ○ Unloaded  ✗ Error",
 			},
+			{ key = "[3] M / W", desc = "Open dispatched method / view inferred types. Enter ::Type for each positional argument" },
 			{ key = "[3] b / T", desc = "Run multi-sample benchmark (shows % vs v1) / Generate @testset file" },
 			{ key = "[3] e / E / c", desc = "Edit clean fn in julia> REPL / open $EDITOR -> Main / paste call" },
 			{

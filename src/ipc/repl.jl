@@ -180,7 +180,7 @@ function _repl_clear()
     end
 end
 
-function _handle_socket_message(line::AbstractString)
+function _handle_socket_message(line::AbstractString, client::Union{IO, Nothing} = nothing)
     msg = _parse_json_cmd(line)
     isempty(msg) && return
     cmd = get(msg, "cmd", get(msg, "action", ""))
@@ -207,6 +207,20 @@ function _handle_socket_message(line::AbstractString)
         paths = string(get(msg, "paths", ""))
         _set_expanded_paths!(paths)
         @async Base.invokelatest(publish_state)
+    elseif cmd == "inspect_procedure" && !isnothing(client)
+        result = try
+            Base.invokelatest(_inspect_procedure, msg["name"], msg["args"], msg["mode"])
+        catch err
+            (text = sprint(showerror, err), file = "", line = 0)
+        end
+        buf = IOBuffer()
+        print(buf, "{\"event\":\"procedure_inspection\",\"id\":", Int(msg["id"]), ",\"line\":", result.line, ",\"text\":")
+        _write_json_str(buf, result.text)
+        write(buf, ",\"file\":")
+        _write_json_str(buf, result.file)
+        write(buf, "}\n")
+        write(client, take!(buf))
+        flush(client)
     elseif cmd == "inspect_slice"
         mod_s = string(get(msg, "mod", "Main"))
         expr_s = string(get(msg, "expr", ""))

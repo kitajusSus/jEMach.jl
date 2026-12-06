@@ -54,16 +54,25 @@ jobs:
       - uses: julia-actions/julia-runtest@v1
 
   zig-native:
-    name: Zig Native Accelerator (master)
+    name: Zig Native Accelerator (${{ matrix.zig }})
     runs-on: ubuntu-latest
-    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        zig: ['0.17.1', 'master']
+    continue-on-error: ${{ matrix.zig == 'master' }}
     steps:
       - uses: actions/checkout@v4
       - uses: mlugg/setup-zig@v2
         with:
-          version: master
+          version: ${{ matrix.zig }}
       - name: Run Zig unit tests and ReleaseFast build
         working-directory: zig
         run: |
           zig build test
           zig build -Doptimize=ReleaseFast
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - name: Compare native and Julia procedure scanners
+        run: julia --startup-file=no --project=. test/scanner_parity.jl

@@ -725,6 +725,17 @@ end
             @test occursin("@testset \"test_bench_demo_proc\"", gen_src)
             @test occursin("== 43", gen_src)
             include(gen_test_file)
+            pb.last_result_repr = ""
+            jEMach.generate_procedure_test(pb.name; file = gen_test_file, args = "4", check = "res == 29 # expected")
+            include(gen_test_file)
+            jEMach.generate_procedure_test(pb.name; file = gen_test_file)
+            smoke = read(gen_test_file, String)
+            @test occursin("# Smoke test:", smoke)
+            @test !occursin("res === nothing", smoke)
+            include(gen_test_file)
+            @test_throws ArgumentError jEMach.generate_procedure_test(pb.name; file = gen_test_file, check = "(")
+            @test read(gen_test_file, String) == smoke
+            @test_throws ArgumentError jEMach._inspect_procedure(string(pb.name), "1 + 1", "types")
 
             # 6. Live BUSY event frame over UNIX socket
             sock = Sockets.connect(jEMach.SOCKET_PATH[])

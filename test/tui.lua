@@ -15,6 +15,24 @@ local function check(value, message)
 	assert(value, message or ("assertion " .. count))
 end
 
+-- Include installations where the optional LuaJIT buffer extension is absent.
+for _, disable_buffer in ipairs({ false, true }) do
+	local loaded, preload = package.loaded["string.buffer"], package.preload["string.buffer"]
+	if disable_buffer then
+		package.loaded["string.buffer"] = nil
+		package.preload["string.buffer"] = function() error("unavailable") end
+	end
+	local frames = dofile(root .. "/scripts/tui/frames.lua").new()
+	package.loaded["string.buffer"], package.preload["string.buffer"] = loaded, preload
+	local lines = {}
+	local function accept(line) lines[#lines + 1] = line end
+	frames.feed("żół", accept)
+	frames.feed("ć\nb\npartial", accept)
+	frames.reset()
+	frames.feed("new\n\n", accept)
+	check(#lines == 4 and table.concat(lines, "|") == "żółć|b|new|")
+end
+
 local decoded = json.decode([[{"x":"\u017c\u00f3\u0142\u0107 \ud83d\ude00","n":-1.25e2,"a":[false,null,true]}]])
 check(decoded.x == "żółć 😀")
 check(decoded.n == -125)

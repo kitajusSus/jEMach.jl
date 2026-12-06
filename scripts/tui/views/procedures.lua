@@ -155,6 +155,7 @@ function M.build(ctx, q)
 				last_error_line = tonumber(p.last_error_line) or 0,
 				last_error_cmd = p.last_error_cmd or "",
 				needs_args = p.needs_args or false,
+				has_test_result = p.has_test_result,
 			})
 		end
 	end

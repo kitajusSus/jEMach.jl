@@ -390,3 +390,48 @@ function _clear_failed_commands!()
     return nothing
 end
 
+
+
+# Accept type names, qualified names and parameterized types in the TUI prompt.
+# Resolve them directly so editing a signature never evaluates a procedure call.
+function _signature_parameter(ex)
+    if ex isa Symbol
+        return getfield(Main, ex)
+    elseif Meta.isexpr(ex, :.) && length(ex.args) == 2 && ex.args[2] isa QuoteNode
+        mod = _signature_parameter(ex.args[1])
+        mod isa Module && return getfield(mod, ex.args[2].value)
+    elseif Meta.isexpr(ex, :curly)
+        return Core.apply_type(map(_signature_parameter, ex.args)...)
+    elseif ex isa Integer || ex isa QuoteNode
+        return ex isa QuoteNode ? ex.value : ex
+    end
+    throw(ArgumentError("Use type names such as ::Int or ::Vector{Float64}"))
+end
+
+function _inspect_procedure(name::AbstractString, arguments::AbstractString, mode::AbstractString)
+    mode in ("method", "types") || throw(ArgumentError("Unknown inspection mode"))
+    sym = Symbol(name)
+    p = get(_procedures, sym, nothing)
+    isnothing(p) && throw(ArgumentError("Unknown procedure: $name"))
+    # Parse a tuple even for zero arguments and a single annotation.
+    args = isempty(strip(arguments)) ? Expr(:tuple) : Meta.parse("(" * arguments * ",)")
+    Meta.isexpr(args, :tuple) || throw(ArgumentError("Expected comma-separated ::Type annotations"))
+    types = map(args.args) do arg
+        Meta.isexpr(arg, :(::), 1) || throw(ArgumentError("Prefix each argument type with ::"))
+        T = _signature_parameter(only(arg.args))
+        T isa Type || throw(ArgumentError("$T is not a type"))
+        T
+    end
+    p.origin == :unloaded && reload_procedure(sym)
+    return Base.invokelatest() do
+        func = getfield(Main, sym)
+        signature = Tuple{types...}
+        method = which(func, signature)
+        if mode == "types"
+            report = sprint(io -> InteractiveUtils.code_warntype(io, func, signature); context = :color => false)
+            return (text = report, file = "", line = 0)
+        end
+        file, line = Base.functionloc(method)
+        return (text = string(method), file = string(file), line = Int(line))
+    end
+end

@@ -223,7 +223,8 @@ jEMach.find_procedures("sample")
 | `d`                      | Procedures         | Delete procedure file from disk **or** dismiss selected failed command        |
 | `D`                      | Procedures         | Clear all captured failed commands                                            |
 | `b`                      | Procedures         | Run multi-sample **Benchmark** (records median/min/max & `%` vs prev gen)     |
-| `T`                      | Procedures         | Generate reproducible `@testset` file under `test/procedures/`                |
+| `M` / `W`                | Procedures         | Open the dispatched method at its source line / view type inference without calling the procedure. Enter positional types, e.g. `::Int, ::Vector{Float64}`, or leave empty for zero arguments. |
+| `T`                      | Procedures         | Generate a test under `test/procedures/`. Uses the recorded literal result when available. Otherwise enter a condition on `res`, or press Enter for a smoke test. |
 | `r`                      | Procedures         | Reload procedure definitions from disk                                        |
 | `v`                      | Workspace          | Open **2D Table / Matrix / Slice Viewer** (`J`/`K` rows, `H`/`L` cols)        |
 | `o`                      | Workspace          | Cycle workspace sort order (`default` / `size` / `name` / `type`)             |

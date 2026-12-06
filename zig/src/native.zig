@@ -520,3 +520,25 @@ test "jemach_proc_scan_source strips boilerplate and matches normalized hash" {
     try testing.expectEqual(@as(i32, 0), jemach_proc_scan_source(repl_modified.ptr, repl_modified.len, &res_repl_mod));
     try testing.expect(res_disk.content_hash != res_repl_mod.content_hash);
 }
+
+test "procedure scanner preserves the body under generated source prefixes" {
+    try std.testing.fuzz({}, struct {
+        fn check(_: void, smith: *std.testing.Smith) !void {
+            const newline: []const u8 = if (smith.value(bool)) "\r\n" else "\n";
+            const imports: []const u8 = if (smith.value(bool)) "using Dates" else "import Base: show";
+            const doc: []const u8 = if (smith.value(bool)) "\"\"\"żółć\"\"\"" else "\"\"\"αβ\"\"\"";
+            const body = "δοκιμή(x) = x + 1";
+            var buf: [256]u8 = undefined;
+            const source = try std.fmt.bufPrint(&buf, "{s}{s}{s}{s}{s}{s}{s} \t{s}", .{
+                newline, imports, newline, doc, newline, newline, body, newline,
+            });
+            var scanned: ProcScanResult = undefined;
+            var bare: ProcScanResult = undefined;
+            try std.testing.expectEqual(0, jemach_proc_scan_source(source.ptr, source.len, &scanned));
+            try std.testing.expectEqual(0, jemach_proc_scan_source(body.ptr, body.len, &bare));
+            try std.testing.expectEqualStrings(body, source[scanned.body_start..scanned.body_end]);
+            try std.testing.expectEqual(bare.content_hash, scanned.content_hash);
+            try std.testing.expectEqual(5, scanned.func_line);
+        }
+    }.check, .{ .corpus = &.{ "\x00\x01\x00", "\x01\x00\x01" } });
+}

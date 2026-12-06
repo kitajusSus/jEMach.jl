@@ -62,7 +62,8 @@ assert(#socket_path < 104, "UNIX socket path is too long")
 
 local socket_fd = -1
 local last_connect_try = 0
-local socket_buffer = ""
+local socket_frames = require("tui.frames").new()
+local receive_inspection
 local socket_read_buf = ffi.new("char[65536]")
 local stdin_buf = ffi.new("char[512]")
 local _tv_now = ffi.new("timeval_t")
@@ -159,7 +160,7 @@ local function try_connect_socket()
 	local res = ffi.C.connect(fd, addr, ffi.sizeof(addr))
 	if res == 0 then
 		socket_fd = fd
-		socket_buffer = ""
+		socket_frames.reset()
 		ffi.C.write(socket_fd, "SUB\n", 4)
 		if sync_expanded_paths then
 			sync_expanded_paths()
@@ -169,18 +170,48 @@ local function try_connect_socket()
 	end
 end
 
+local function handle_socket_line(line)
+	local ok, parsed = pcall(json_parse, line)
+	if ok and parsed then
+		if parsed.action == "close" or parsed.event == "stop" then
+			return "quit"
+		elseif parsed.event == "procedure_inspection" then
+			receive_inspection(parsed)
+		elseif parsed.event == "busy" then
+			if parsed.busy == true then
+				repl_busy = true
+				repl_busy_started = tonumber(parsed.started_at) or (now_ms() / 1000.0)
+				repl_busy_cmd = parsed.cmd or ""
+				dirty = true
+			else
+				local elapsed = tonumber(parsed.elapsed) or 0
+				repl_busy = false
+				dirty = true
+				if elapsed >= notify_threshold_s and emit_desktop_notify then
+					emit_desktop_notify(elapsed, parsed.ok ~= false, parsed.cmd or repl_busy_cmd)
+				end
+			end
+		else
+			apply_new_state(parsed)
+		end
+	end
+end
+
 local function handle_socket_read()
 	local buf = socket_read_buf
+	local should_quit = false
 	while socket_fd >= 0 do
 		local n = tonumber(ffi.C.read(socket_fd, buf, 65536))
 		if not n or n <= 0 then
 			ffi.C.close(socket_fd)
 			socket_fd = -1
-			return nil
+			break
 		end
 
-		socket_buffer = socket_buffer .. ffi.string(buf, n)
-		if socket_buffer:sub(-1) == "\n" then
+		socket_frames.feed(ffi.string(buf, n), function(line)
+			if handle_socket_line(line) == "quit" then should_quit = true end
+		end)
+		if should_quit or buf[n - 1] == 10 then
 			break
 		end
 		local rfds = fd_set_new()
@@ -191,38 +222,6 @@ local function handle_socket_read()
 		end
 	end
 
-	local should_quit = false
-	while true do
-		local nl = socket_buffer:find("\n")
-		if not nl then
-			break
-		end
-		local line = socket_buffer:sub(1, nl - 1)
-		socket_buffer = socket_buffer:sub(nl + 1)
-
-		local ok, parsed = pcall(json_parse, line)
-		if ok and parsed then
-			if parsed.action == "close" or parsed.event == "stop" then
-				should_quit = true
-			elseif parsed.event == "busy" then
-				if parsed.busy == true then
-					repl_busy = true
-					repl_busy_started = tonumber(parsed.started_at) or (now_ms() / 1000.0)
-					repl_busy_cmd = parsed.cmd or ""
-					dirty = true
-				else
-					local elapsed = tonumber(parsed.elapsed) or 0
-					repl_busy = false
-					dirty = true
-					if elapsed >= notify_threshold_s and emit_desktop_notify then
-						emit_desktop_notify(elapsed, parsed.ok ~= false, parsed.cmd or repl_busy_cmd)
-					end
-				end
-			else
-				apply_new_state(parsed)
-			end
-		end
-	end
 	if should_quit then
 		return "quit"
 	end
@@ -761,7 +760,7 @@ local function attach_to_session(sess)
 	end
 	socket_path = sess.socket
 	STATE_FILE = sess.state or socket_path:gsub("/repl%.sock$", "/state.json")
-	socket_buffer = ""
+	socket_frames.reset()
 	last_connect_try = 0
 	last_file_content = nil
 	state = nil
@@ -973,7 +972,7 @@ local function render_detail_view(out_buf, term_rows, term_cols)
 	local inner_w = math.max(14, box_w - 4)
 	local view_h = math.max(1, term_rows - 4)
 
-	local preview_lines = build_item_preview_lines(detail_item, inner_w)
+	local preview_lines = detail_item.source_lines or build_item_preview_lines(detail_item, inner_w)
 	local total_lines = #preview_lines
 	local max_scroll = math.max(0, total_lines - view_h)
 	if detail_scroll > max_scroll then
@@ -1015,6 +1014,10 @@ local function render_detail_view(out_buf, term_rows, term_cols)
 		local lidx = detail_scroll + ri
 		table.insert(out_buf, move(row, 1))
 		local lstr = preview_lines[lidx] or ""
+		if detail_item.source_lines and preview_lines[lidx] then
+			local marker = lidx == detail_item.method_line and "▸" or " "
+			lstr = marker .. string.format("%5d │ ", lidx) .. require("tui.highlight")(lstr)
+		end
 		if visible_len(lstr) > inner_w then
 			lstr = truncate_visible(lstr, inner_w)
 		end
@@ -1022,6 +1025,7 @@ local function render_detail_view(out_buf, term_rows, term_cols)
 	end
 
 	local bot_hint = " [j/k] Scroll  [↵] Run  [e] Edit REPL  [E] $EDITOR  [c] Call  [v/Esc] Close "
+	if detail_item.kind == "inspection" then bot_hint = " [j/k] Scroll  [v/Esc] Close " end
 	local bot_vis = truncate_visible(bot_hint, math.max(0, box_w - 4))
 	local bfill = math.max(0, box_w - visible_len(bot_vis) - 3)
 	table.insert(out_buf, move(term_rows - 1, 1))
@@ -1563,6 +1567,28 @@ local function open_in_external_editor(dr)
 	end
 end
 
+local inspection_id = 0
+
+receive_inspection = function(reply)
+	if not detail_view_active or not detail_item or detail_item.request ~= reply.id then
+		return
+	end
+	detail_item.text = reply.text or ""
+	if reply.file and reply.file ~= "" and reply.line > 0 then
+		local source = io.open(reply.file, "r")
+		if source then
+			local lines = {}
+			for line in source:lines() do lines[#lines + 1] = line end
+			source:close()
+			detail_item.name = reply.file .. ":" .. reply.line
+			detail_item.source_lines = lines
+			detail_item.method_line = reply.line
+			detail_scroll = reply.line - 1
+		end
+	end
+	dirty = true
+end
+
 local function prompt_or_invoke_procedure(dr, helper_fn, verb_lbl)
 	if not dr or dr.kind ~= "procedure" then
 		return
@@ -1599,8 +1625,57 @@ local function prompt_or_run_procedure(dr)
 	return prompt_or_invoke_procedure(dr, "run_procedure", "▶ Running procedure ")
 end
 
-local function prompt_or_bench_procedure(dr)
-	return prompt_or_invoke_procedure(dr, "benchmark_procedure", "⏱ Benchmarking ")
+local function prompt_procedure_action(dr, key)
+	if key == "b" then
+		return prompt_or_invoke_procedure(dr, "benchmark_procedure", "⏱ Benchmarking ")
+	elseif key == "T" then
+		local function choose_check(args)
+			local function generate(condition)
+				local opts = {}
+				if args then opts[#opts + 1] = "args=" .. julia_quote_str(args) end
+				if condition then opts[#opts + 1] = "check=" .. julia_quote_str(condition) end
+				local keywords = #opts > 0 and ("; " .. table.concat(opts, ", ")) or ""
+				repl_eval("jEMach.generate_procedure_test(" .. julia_quote_str(dr.name) .. keywords .. ")", false, false)
+				set_toast("Requested test for " .. dr.name)
+			end
+			if dr.has_test_result and not args then
+				generate(nil)
+			else
+				modal_title = "Test condition on res (empty = smoke test)"
+				modal_input = ""
+				modal_callback = generate
+				modal_active = true
+			end
+		end
+		if dr.needs_args and dr.last_args == "" then
+			modal_title = "Test arguments for " .. dr.name
+			modal_input = ""
+			modal_callback = function(args)
+				if args:match("%S") then choose_check(args) else set_toast("Test requires arguments") end
+			end
+			modal_active = true
+		else
+			choose_check(nil)
+		end
+		return
+	end
+	local mode = key == "M" and "method" or "types"
+	modal_title = dr.name .. " argument types (e.g. ::Int, ::Float64)"
+	modal_input = ""
+	modal_active = true
+	modal_callback = function(args)
+		inspection_id = inspection_id + 1
+		local msg = string.format(
+			'{"cmd":"inspect_procedure","id":%d,"mode":"%s","name":"%s","args":"%s"}',
+			inspection_id, mode, json_escape(dr.name), json_escape(args))
+		if send_socket_json(msg) then
+			detail_item = { kind = "inspection", name = dr.name, request = inspection_id, text = "Loading…" }
+			detail_view_active = true
+			detail_scroll = 0
+		else
+			set_toast("Procedure inspection requires a connected REPL")
+		end
+	end
 end
 
 local handle_key -- forward declaration for mouse dispatcher
@@ -2428,14 +2503,9 @@ handle_key = function(key, term_rows, term_cols)
 				tmux_send(dr.cmd)
 				set_toast("↻ Re-running command in REPL")
 			end
-		elseif key == "b" then
+		elseif key == "b" or key == "M" or key == "W" or key == "T" then
 			if dr and dr.kind == "procedure" then
-				prompt_or_bench_procedure(dr)
-			end
-		elseif key == "T" then
-			if dr and dr.kind == "procedure" then
-				repl_eval(string.format("jEMach.generate_procedure_test(:%s)", dr.name), false, false)
-				set_toast("✓ Generated @testset in test/procedures/")
+				prompt_procedure_action(dr, key)
 			end
 		elseif key == "e" then
 			if dr and dr.kind == "procedure" then
