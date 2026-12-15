@@ -38,8 +38,8 @@ function record(name::Union{Symbol, AbstractString} = :proc)
     hp = _active_history_provider()
     _record_hist_idx[] = isnothing(hp) ? 0 : length(hp.history)
     _update_repl_prompt!()
-    println("\e[1m\e[36m⏺ [jEMach] Recording procedure '$(_record_name[])'...\e[0m")
-    println("  Execute your commands in the REPL. When done, call \e[1mrecord_stop()\e[0m or press \e[1mAlt+r\e[0m")
+    Term.tprintln(Term.RenderableText("⏺ [jEMach]", style = "bold cyan"), "Recording procedure '$( _record_name[])'...")
+    Term.tprintln("  Execute your commands in the REPL. When done, call ", Term.RenderableText("record_stop()", style = "bold"), "or press", Term.RenderableText("Alt+r", style = "bold"))
     return nothing
 end
 
@@ -322,7 +322,7 @@ function run_procedure(name::Union{Symbol, AbstractString}, args...; kwargs...)
     p.last_error_line = 0
     p.last_error_cmd = ""
     publish_state()
-    println("\e[32m\e[1m✓ Procedure '$sym' completed in $(time_ms)ms ($(Base.format_bytes(alloc_bytes)) allocated)\e[0m")
+    Term.tprintln(Term.RenderableText("✓", style = "bold green"), Term.RenderableText("Procedure '$sym'", style = "bold cyan"), "completed in $(time_ms)ms ($(Base.format_bytes(alloc_bytes)) allocated)")
     return val
 end
 

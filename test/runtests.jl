@@ -6,6 +6,20 @@ using jEMach
 
 const Sockets = jEMach.Sockets
 
+@testset "REPL echo of TUI commands" begin
+    code = "let α = 19\n    α + 4\nend"
+    repl = (; hascolor = true, options = (; style_input = true))
+    echo_command(repl, color) = sprint(jEMach._print_repl_command, code, repl; context = :color => color)
+    @test echo_command(repl, false) == "julia> $code\n"
+    if isdefined(jEMach.REPL, :JuliaSyntaxHighlighting)
+        highlighted = echo_command(repl, true)
+        @test replace(highlighted, r"\e\[[0-9;]*m" => "") == "julia> $code\n"
+        @test occursin('\e', split(highlighted, "julia> \e[0m")[2])
+        disabled = (; hascolor = true, options = (; style_input = false))
+        @test endswith(echo_command(disabled, true), "julia> \e[0m$code\n")
+    end
+end
+
 @testset "TUI can reopen after its window disconnects" begin
     jEMach.start(split = false, quiet = true)
     launcher = run(pipeline(`sleep 30`, stdout = devnull, stderr = devnull); wait = false)

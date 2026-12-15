@@ -21,6 +21,29 @@ function _clear_repl_input_area(s)
     end
 end
 
+const _OHMYREPL_ID = Base.PkgId(Base.UUID("5fb14364-9ced-5910-84b2-373655c76a03"), "OhMyREPL")
+
+function _print_repl_command(io::IO, code::AbstractString, repl)
+    if !(repl.hascolor && get(io, :color, false))
+        return println(io, "julia> ", code)
+    end
+    rendered = try
+        if hasproperty(repl.options, :style_input)
+            # OhMyREPL themes the native syntax highlighter on Julia 1.13+.
+            repl.options.style_input ? REPL.JuliaSyntaxHighlighting.highlight(String(code)) : code
+        elseif Base.root_module_exists(_OHMYREPL_ID)
+            ohmyrepl = Base.root_module(_OHMYREPL_ID)
+            sprint(ohmyrepl.test_passes, ohmyrepl.PASS_HANDLER, String(code), 0; context = io)
+        else
+            code
+        end
+    catch err
+        @debug "Could not highlight TUI command" exception = (err, catch_backtrace())
+        code
+    end
+    return println(io, "\e[32m\e[1mjulia> \e[0m", rendered)
+end
+
 function _repl_eval(code::AbstractString; silent::Bool = false, record_history::Bool = true, filename::AbstractString = "REPL[TUI]", proc_hint::String = "")
     clean_code = strip(String(code))
     isempty(clean_code) && return
@@ -63,7 +86,7 @@ function _repl_eval(code::AbstractString; silent::Bool = false, record_history::
     s = _get_mistate()
     if !isnothing(s)
         _clear_repl_input_area(s)
-        print(stdout, "\e[32m\e[1mjulia> \e[0m", clean_code, "\n")
+        Base.invokelatest(_print_repl_command, stdout, clean_code, Base.active_repl)
         flush(stdout)
     else
         println(stdout, "\njulia> ", clean_code)
