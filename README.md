@@ -294,17 +294,22 @@ Snapshot collection and serialization allocate memory. Julia checks for changes 
 
 ## Native Zig Accelerator & Broker (`zig/`)
 
-`jEMach` includes a native Zig shared library (`libjemach_native`) for JSON string escaping and `repl_history.jl` block parsing, with automatic pure-Julia fallback if the native library is unavailable. The separate experimental IPC broker (`jemach-broker`) is not required to run the assistant. The minimum Zig compiler version is recorded in `zig/build.zig.zon`.
+`jEMach` includes a native Zig shared library (`libjemach_native`) for JSON string escaping, history block parsing, and procedure source scanning, with automatic pure-Julia fallback if unavailable. The Julia package itself uses only standard libraries.
+
+Loader priority: `ENV["JEMACH_NATIVE_LIB"]` (library path, or `0`/`none`/`off`/`false` to disable) → `Artifacts.toml` prebuilt artifact → local `zig/zig-out/lib` build → pure-Julia fallback. The separate experimental Linux-only IPC broker (`jemach-broker`) is opt-in and not required to run the assistant. The minimum Zig compiler version is recorded in `zig/build.zig.zon`.
 
 ```bash
-# Built automatically when Zig is installed via Julia:
+# Built automatically when no prebuilt artifact is present and Zig is installed:
 julia -e 'using Pkg; Pkg.build("jEMach")'
 
 # Or directly in zig/:
 cd zig
-zig build test                       # Runs Zig DoD & native accelerator unit tests
-zig build -Doptimize=ReleaseFast     # Builds libjemach_native + jemach-broker
+zig build test                              # Runs Zig unit tests
+zig build native -Doptimize=ReleaseFast     # Builds libjemach_native (default step)
+zig build broker -Doptimize=ReleaseFast     # Optional: builds experimental jemach-broker
 ```
+
+See [packaging and native builds](docs/src/packaging.md) for cross-compilation, `Artifacts.toml` generation, and the Yggdrasil `build_tarballs.jl` recipe.
 
 ---
 

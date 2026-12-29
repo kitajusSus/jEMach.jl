@@ -70,7 +70,15 @@ jobs:
         working-directory: zig
         run: |
           zig build test
-          zig build -Doptimize=ReleaseFast
+          zig build native -Doptimize=ReleaseFast
+      - name: Verify cross-compilation of libjemach_native
+        working-directory: zig
+        run: |
+          for triple in x86_64-linux-gnu aarch64-linux-gnu x86_64-macos aarch64-macos; do
+            stage="$(mktemp -d)"
+            zig build native -Doptimize=ReleaseFast -Dtarget="${triple}" --prefix "${stage}"
+            rm -rf "${stage}"
+          done
       - uses: julia-actions/setup-julia@v2
         with:
           version: '1'

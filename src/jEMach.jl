@@ -27,7 +27,7 @@ import Dates
 import REPL
 import REPL.LineEdit
 import Sockets
-import Term
+import Artifacts
 
 export make_procedure, record, record_stop, run_procedure, benchmark_procedure,
     generate_procedure_test, list_procedures, find_procedures, search_procedures,

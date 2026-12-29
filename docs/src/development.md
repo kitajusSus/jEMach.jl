@@ -6,7 +6,7 @@ these files do not introduce extra Julia modules or change exported names.
 
 | Location | Responsibility |
 | --- | --- |
-| `src/config.jl` | Project paths and optional native library loading |
+| `src/config.jl` | Project paths and multi-source native accelerator loading (`JEMACH_NATIVE_LIB`, `Artifacts.toml`, local Zig build) |
 | `src/session.jl` | Private session directory, metadata and cleanup |
 | `src/json.jl` | Snapshot string encoding and strict flat RPC parsing |
 | `src/workspace.jl` | Workspace table, reflection, inspection and session export |

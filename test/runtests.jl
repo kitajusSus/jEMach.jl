@@ -834,4 +834,50 @@ end
     end
 end
 
+@testset "Native accelerator resolution and Artifacts generation" begin
+    withenv("JEMACH_NATIVE_LIB" => "0") do
+        @test jEMach._resolve_zig_native_candidate() == (:disabled, "")
+    end
+
+    mktemp() do tmp_lib, io
+        close(io)
+        withenv("JEMACH_NATIVE_LIB" => tmp_lib) do
+            @test jEMach._resolve_zig_native_candidate() == (:env, normpath(tmp_lib))
+        end
+    end
+
+    info = jEMach.terminal_info()
+    @test haskey(info, :native_accelerator)
+    na = info[:native_accelerator]
+    @test keys(na) == (:loaded, :source, :path)
+    @test na.loaded isa Bool
+    @test na.source isa Symbol
+    @test na.path isa String
+
+    if !isnothing(Sys.which("tar")) && !isnothing(Sys.which("gzip"))
+        mktempdir() do tmp_dir
+            stage = joinpath(tmp_dir, "stage")
+            dist_dir = joinpath(tmp_dir, "dist")
+            mkpath(joinpath(stage, "lib"))
+            mkpath(dist_dir)
+            write(joinpath(stage, "lib", "libjemach_native.so"), "placeholder")
+            tarball = joinpath(dist_dir, "jemach_native-v0.2.0-x86_64-linux-gnu.tar.gz")
+            run(`tar -C $stage -czf $tarball .`)
+
+            out_toml = joinpath(tmp_dir, "Artifacts.toml")
+            script = normpath(joinpath(@__DIR__, "..", "scripts", "generate_artifacts.jl"))
+            julia_cmd = Base.julia_cmd()
+            withenv("JULIA_LOAD_PATH" => nothing) do
+                run(`$julia_cmd --startup-file=no $script --tag v0.2.0 --repo example/jEMach --dist-dir $dist_dir --output $out_toml`)
+            end
+            @test isfile(out_toml)
+            txt = read(out_toml, String)
+            @test occursin("jemach_native", txt)
+            @test occursin("git-tree-sha1", txt)
+            @test occursin("sha256", txt)
+            @test occursin("https://github.com/example/jEMach/releases/download/v0.2.0/jemach_native-v0.2.0-x86_64-linux-gnu.tar.gz", txt)
+        end
+    end
+end
+
 include("sessions.jl")

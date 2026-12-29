@@ -14,6 +14,7 @@ makedocs(
         "IPC & Socket Architecture" => "ipc.md",
         "Type Introspection & Inspection" => "types.md",
         "Development" => "development.md",
+        "Packaging & Native Builds" => "packaging.md",
         "Performance" => "performance.md",
     ]
 )

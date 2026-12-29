@@ -16,6 +16,7 @@ pub fn build(b: *std.Build) void {
     // between Debug, ReleaseSafe, ReleaseFast, and ReleaseSmall. Here we do not
     // set a preferred release mode, allowing the user to decide how to optimize.
     const optimize = b.standardOptimizeOption(.{});
+    const build_broker = b.option(bool, "broker", "Build experimental Linux-only jemach-broker executable") orelse false;
     // It's also possible to define more custom flags to toggle optional features
     // of this build script using `b.option()`. All defined flags (including
     // target and optimize options) will be listed when running `zig build --help`
@@ -84,11 +85,13 @@ pub fn build(b: *std.Build) void {
         }),
     });
 
-    // This declares intent for the executable to be installed into the
-    // install prefix when running `zig build` (i.e. when executing the default
-    // step). By default the install prefix is `zig-out/` but can be overridden
-    // by passing `--prefix` or `-p`.
-    b.installArtifact(exe);
+    // Make the experimental Linux-only broker opt-in; default builds only install libjemach_native.
+    const install_broker = b.addInstallArtifact(exe, .{});
+    const broker_step = b.step("broker", "Build experimental Linux-only jemach-broker executable");
+    broker_step.dependOn(&install_broker.step);
+    if (build_broker) {
+        b.getInstallStep().dependOn(&install_broker.step);
+    }
 
     const native_mod = b.createModule(.{
         .root_source_file = b.path("src/native.zig"),
@@ -100,7 +103,10 @@ pub fn build(b: *std.Build) void {
         .linkage = .dynamic,
         .root_module = native_mod,
     });
-    b.installArtifact(native_lib);
+    const install_native = b.addInstallArtifact(native_lib, .{});
+    b.getInstallStep().dependOn(&install_native.step);
+    const native_step = b.step("native", "Build only the portable libjemach_native shared library");
+    native_step.dependOn(&install_native.step);
 
     // This creates a top level step. Top level steps have a name and can be
     // invoked by name when running `zig build` (e.g. `zig build run`).
@@ -118,9 +124,8 @@ pub fn build(b: *std.Build) void {
     const run_cmd = b.addRunArtifact(exe);
     run_step.dependOn(&run_cmd.step);
 
-    // By making the run step depend on the default step, it will be run from the
-    // installation directory rather than directly from within the cache directory.
-    run_cmd.step.dependOn(b.getInstallStep());
+    // Ensure the broker artifact is installed before running it.
+    run_cmd.step.dependOn(&install_broker.step);
 
     // This allows the user to pass arguments to the application in the build
     // command itself, like this: `zig build run -- arg1 arg2 etc`
@@ -156,7 +161,9 @@ pub fn build(b: *std.Build) void {
     // make the two of them run in parallel.
     const test_step = b.step("test", "Run tests");
     test_step.dependOn(&run_mod_tests.step);
-    test_step.dependOn(&run_exe_tests.step);
+    if (build_broker or target.result.os.tag == .linux) {
+        test_step.dependOn(&run_exe_tests.step);
+    }
     test_step.dependOn(&run_native_tests.step);
 
     // Just like flags, top level steps are also listed in the `--help` menu.

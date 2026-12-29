@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-29
+
+### Added
+- **Multi-source native accelerator resolution (`src/config.jl`)**: Resolves `libjemach_native` via `ENV["JEMACH_NATIVE_LIB"]` (path or `0`/`none`/`off`/`false` to disable) → `Artifacts.toml` (stdlib `Artifacts.artifact_exists` / `artifact_path`) → local `zig/zig-out/lib` → pure-Julia fallback.
+- **Native accelerator diagnostics**: Added `:native_accelerator` to `terminal_info()` and a `native accel` line to `jemach> status`.
+- **Prebuilt artifact distribution pipeline**: Added stdlib-only `scripts/generate_artifacts.jl`, tag-triggered `.github/workflows/release-native.yml` cross-compiling `libjemach_native` for 6 POSIX targets (`x86_64`/`aarch64` Linux gnu/musl and macOS), CI cross-compile checks, a ready-to-submit Yggdrasil recipe (`packaging/yggdrasil/J/jEMach/build_tarballs.jl`), and `docs/src/packaging.md`.
+- **TUI echoed REPL command highlighting**: Syntax-highlighted echo of commands sent from the TUI to the Julia REPL.
+
+### Changed
+- **Strictly stdlib-only Julia dependencies**: Removed the external `Term.jl` dependency in favor of ANSI formatting and added stdlib `Artifacts` (`Artifacts`, `Dates`, `InteractiveUtils`, `Pkg`, `REPL`, `Sockets`).
+- **Zig build defaults (`zig/build.zig`)**: Default `zig build` now installs only the portable `libjemach_native` shared library (with explicit `zig build native`); experimental Linux-only `jemach-broker` is opt-in via `zig build broker` or `-Dbroker=true`.
+- **Smart `deps/build.jl`**: Skips invoking local `zig` when `JEMACH_NATIVE_LIB` or a matching prebuilt artifact is already present.
+
+### Fixed
+- Terminal disconnection handling and CI native scanner job precompilation.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added
@@ -36,5 +52,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Early prototype release prior to standalone TUI and procedures engine rewrite.
 
+[0.2.1]: https://github.com/kitajusSus/jEMach.jl/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/kitajusSus/jEMach.jl/compare/v0.1.1-dAiSy...v0.2.0
 [0.1.1-dAiSy]: https://github.com/kitajusSus/jEMach.jl/releases/tag/v0.1.1-dAiSy

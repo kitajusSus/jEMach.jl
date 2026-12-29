@@ -1,0 +1,85 @@
+name: Release Native Accelerator
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (defaults to git ref name)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-native:
+    name: Cross-compile libjemach_native & generate Artifacts.toml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: '0.17.1'
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+
+      - name: Determine tag
+        id: meta
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Cross-compile libjemach_native for POSIX targets
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          mkdir -p dist
+          TARGETS=(
+            "x86_64-linux-gnu"
+            "aarch64-linux-gnu"
+            "x86_64-linux-musl"
+            "aarch64-linux-musl"
+            "x86_64-macos"
+            "aarch64-macos"
+          )
+          for triple in "${TARGETS[@]}"; do
+            stage="$(mktemp -d)"
+            echo "::group::Building ${triple}"
+            (cd zig && zig build native -Doptimize=ReleaseFast -Dtarget="${triple}" --prefix "${stage}")
+            cp LICENSE "${stage}/LICENSE"
+            tarball="dist/jemach_native-${TAG}-${triple}.tar.gz"
+            tar -C "${stage}" -czf "${tarball}" .
+            rm -rf "${stage}"
+            echo "::endgroup::"
+          done
+          ls -lh dist/
+
+      - name: Generate Artifacts.toml
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          julia --startup-file=no scripts/generate_artifacts.jl \
+            --tag "${TAG}" \
+            --repo "${{ github.repository }}" \
+            --dist-dir dist \
+            --output dist/Artifacts.toml
+          cat dist/Artifacts.toml
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: jemach-native-${{ steps.meta.outputs.tag }}
+          path: dist/*
+
+      - name: Upload tarballs and Artifacts.toml to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          gh release view "${TAG}" >/dev/null 2>&1 || gh release create "${TAG}" --generate-notes
+          gh release upload "${TAG}" dist/* --clobber

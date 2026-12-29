@@ -223,6 +223,9 @@ function _exec_command(line::AbstractString)
         end
         println("  ", rpad("procedures", 14), length(_procedures), "   recording: ", _recording[] ? string(_record_name[]) : "no")
         println("  ", rpad("tui open", 14), _is_tui_open())
+        na = info[:native_accelerator]
+        na_str = na.loaded ? "$(na.source) ($(basename(na.path)))" : (na.source == :disabled ? "disabled (julia fallback)" : "julia fallback")
+        println("  ", rpad("native accel", 14), na_str)
     elseif !is_proc_call && cmd in ("rss_chemia")
         _julia_julia_run()
         println("Pozdro z fartem!")

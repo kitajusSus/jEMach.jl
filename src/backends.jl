@@ -54,6 +54,7 @@ function terminal_info()::Dict{Symbol, Any}
         :socket_path => SOCKET_PATH[],
         :state_file => STATE_FILE[],
         :session_dir => _session_dir[],
+        :native_accelerator => _native_accelerator_info(),
     )
 end
 
