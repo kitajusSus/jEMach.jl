@@ -9,7 +9,7 @@ version = v"0.2.1"
 sources = [
     GitSource(
         "https://github.com/kitajusSus/jEMach.jl.git",
-        "<COMMIT_SHA>", # Replace with the full commit SHA of the release tag
+        "46b6dd9c51c83cbe948f4f47fde10eb0cda273e7", # Commit SHA of release tag v0.2.1
     ),
 ]
 

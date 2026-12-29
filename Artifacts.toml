@@ -1,0 +1,52 @@
+[[jemach_native]]
+arch = "x86_64"
+git-tree-sha1 = "93c056e0c9d5af6ad76d4e59094f986d6c0d049f"
+libc = "glibc"
+os = "linux"
+
+    [[jemach_native.download]]
+    sha256 = "24f5f2c369def4406d88b513854149e28ef118f20f2d88609002971d23fd1890"
+    url = "https://github.com/kitajusSus/jEMach.jl/releases/download/v0.2.1/jemach_native-v0.2.1-x86_64-linux-gnu.tar.gz"
+[[jemach_native]]
+arch = "aarch64"
+git-tree-sha1 = "7e4e2a4a12a270fc808286776e17950721a41693"
+libc = "glibc"
+os = "linux"
+
+    [[jemach_native.download]]
+    sha256 = "bbc485c774cdb51d36e1695d452ee737d026cf2a95e6e3dc2509db631761bcc6"
+    url = "https://github.com/kitajusSus/jEMach.jl/releases/download/v0.2.1/jemach_native-v0.2.1-aarch64-linux-gnu.tar.gz"
+[[jemach_native]]
+arch = "x86_64"
+git-tree-sha1 = "74e3bda57b0530fd29485b2f7667f5889110156b"
+libc = "musl"
+os = "linux"
+
+    [[jemach_native.download]]
+    sha256 = "4bd750c0e9d346a2fd563888a1a79eb3d2a463331fc4843e2fcfc02769b1a32d"
+    url = "https://github.com/kitajusSus/jEMach.jl/releases/download/v0.2.1/jemach_native-v0.2.1-x86_64-linux-musl.tar.gz"
+[[jemach_native]]
+arch = "aarch64"
+git-tree-sha1 = "9f12c39217b78b236a417cc242f4246542435b46"
+libc = "musl"
+os = "linux"
+
+    [[jemach_native.download]]
+    sha256 = "1de1f6f65f8d87029324d6daa7986a1fce3ad11d989035bc0bc3425bbd324024"
+    url = "https://github.com/kitajusSus/jEMach.jl/releases/download/v0.2.1/jemach_native-v0.2.1-aarch64-linux-musl.tar.gz"
+[[jemach_native]]
+arch = "x86_64"
+git-tree-sha1 = "ae97450c7e9a57fb7285af55465eaca4f4bc12a4"
+os = "macos"
+
+    [[jemach_native.download]]
+    sha256 = "21a48a3ce8e0aeef2229948a2d85936921ca0ef593b90b0b470b710950c70f01"
+    url = "https://github.com/kitajusSus/jEMach.jl/releases/download/v0.2.1/jemach_native-v0.2.1-x86_64-macos.tar.gz"
+[[jemach_native]]
+arch = "aarch64"
+git-tree-sha1 = "7a72b2e2d9b53d0cfa49912157bde7a27ff1d3da"
+os = "macos"
+
+    [[jemach_native.download]]
+    sha256 = "ac82d0668b21866a9f69440878df6c0bf5d246b0ad2c4f278c623d1fe1330565"
+    url = "https://github.com/kitajusSus/jEMach.jl/releases/download/v0.2.1/jemach_native-v0.2.1-aarch64-macos.tar.gz"
